@@ -1,3 +1,5 @@
+import { categoryNameRowId } from './data';
+
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const configured = Boolean(url && key);
@@ -25,6 +27,9 @@ export async function getCategoryImages() {
 }
 export async function saveCategoryImage(categoryId, image) {
   return adminRequest('/api/category-images', { method: 'POST', body: JSON.stringify({ categoryId, image }) });
+}
+export async function saveCategoryName(categoryId, name) {
+  return saveCategoryImage(categoryNameRowId(categoryId), name);
 }
 export async function getOrders() { return request('/rest/v1/orders?select=*&order=created_at.desc&limit=100'); }
 export async function deleteOrder(id) { return adminRequest('/api/orders?id=' + encodeURIComponent(id), { method: 'DELETE' }); }

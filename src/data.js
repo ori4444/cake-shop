@@ -1,4 +1,4 @@
-export let categories=[
+const defaultCategories=[
  {id:'yeast',name:'עוגות שמרים',short:'ריח של בית, ביס של אושר',image:'https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&w=1100&q=85'},
  {id:'cookies',name:'עוגיות',short:'קטנות, פריכות וממכרות',image:'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=1100&q=85'},
  {id:'desserts',name:'קינוחים',short:'רגע מתוק לעצמך',image:'https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=1100&q=85'},
@@ -6,9 +6,25 @@ export let categories=[
  {id:'cheesecake',name:'עוגות גבינה',short:'רכות, עשירות ומפנקות',image:'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=1100&q=85'},
  {id:'custom',name:'עוגה בעיצוב אישי',short:'אתם חולמים, אנחנו אופים',image:'https://images.unsplash.com/photo-1558301211-0d8c8ddee6ec?auto=format&fit=crop&w=1100&q=85'}
 ];
-export function applyCategoryImages(savedImages) {
- const byId = new Map(savedImages.map(item => [item.category_id, item.image]));
- categories = categories.map(category => ({ ...category, image: byId.get(category.id) || category.image }));
+export let categories=defaultCategories.map(category=>({...category}));
+// Persist category labels in category_images using reserved category_id values, avoiding a schema change.
+const CATEGORY_NAME_PREFIX='__category_name__:';
+export const categoryNameRowId=categoryId=>CATEGORY_NAME_PREFIX+categoryId;
+export function getSavedCategoryNames(savedImages=[]) {
+ return Object.fromEntries(savedImages
+  .filter(item=>item.category_id?.startsWith(CATEGORY_NAME_PREFIX))
+  .map(item=>[item.category_id.slice(CATEGORY_NAME_PREFIX.length),item.image]));
+}
+export function applyCategoryImages(savedImages=[]) {
+ const names=getSavedCategoryNames(savedImages);
+ const byId=new Map(savedImages
+  .filter(item=>!item.category_id?.startsWith(CATEGORY_NAME_PREFIX))
+  .map(item=>[item.category_id,item.image]));
+ categories=defaultCategories.map(category=>({
+  ...category,
+  name:names[category.id]||category.name,
+  image:byId.get(category.id)||category.image
+ }));
 }
 // Real decorative cake photographs from Unsplash, separate from the mousse products.
 export const customCakeImages = [

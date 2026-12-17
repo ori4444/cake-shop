@@ -6,9 +6,9 @@ import {
   Menu, X, Check, Bell, Package, ClipboardList, ImagePlus, Upload,
   Pencil, Save, Cookie,
 } from 'lucide-react';
-import { categories, applyCategoryImages, customCakeImages, initialProducts, money } from './data';
+import { categories, applyCategoryImages, getSavedCategoryNames, customCakeImages, initialProducts, money } from './data';
 import { loadCartSync, loadNewerCart, saveCart, requestPersistentStorage } from './cartStore';
-import { getProducts, getCategoryImages, saveCategoryImage, getOrders, deleteOrder, saveProduct, disableProduct, uploadImage, placeOrder } from './supabase';
+import { getProducts, getCategoryImages, saveCategoryImage, saveCategoryName, getOrders, deleteOrder, saveProduct, disableProduct, uploadImage, placeOrder } from './supabase';
 import './styles.css';
 
 // Each Vercel project builds a distinct public customer site or installable admin app.
@@ -454,12 +454,34 @@ function Admin({ reload }) {
    return ()=>clearTimeout(timer);
  },[toast]);
  const [screen,setScreen]=useState('home'),[busy,setBusy]=useState(false),[category,setCategory]=useState('yeast');
+ const [categoryNames,setCategoryNames]=useState(()=>Object.fromEntries(categories.map(item=>[item.id,item.name])));
  const [form,setForm]=useState({name:'',categoryId:'yeast',price:'',description:'',image:''}),[file,setFile]=useState(null);
  const [coverCategory,setCoverCategory]=useState('yeast'),[coverFile,setCoverFile]=useState(null);
  const [coverPreview,setCoverPreview]=useState('');
  const [productImageBusy,setProductImageBusy]=useState(null);
  const [editingId,setEditingId]=useState(null);
  const startAdd=()=>{setEditingId(null);setForm({name:'',categoryId:'yeast',price:'',description:'',image:''});setFile(null);setScreen('add')};
+ const editCategoryNames=async()=>{
+  setError('');
+  try {
+   const saved=getSavedCategoryNames(await getCategoryImages());
+   setCategoryNames(Object.fromEntries(categories.map(item=>[item.id,saved[item.id]||item.name])));
+   setScreen('category-names');
+  } catch(err) { setError(err.message||'טעינת שמות הקטגוריות נכשלה'); }
+ };
+ const saveCategoryNames=async e=>{
+  e.preventDefault();
+  const names=categories.map(item=>[item.id,(categoryNames[item.id]||'').trim()]);
+  if(names.some(([,name])=>!name)){setError('יש למלא שם לכל הקטגוריות');return}
+  setBusy(true);setError('');
+  try {
+   for(const [id,name] of names) await saveCategoryName(id,name);
+   await reload();
+   setScreen('home');
+   notify('שמות הקטגוריות עודכנו בהצלחה');
+  } catch(err) { setError(err.message||'שמירת שמות הקטגוריות נכשלה'); }
+  finally { setBusy(false); }
+ };
  const startEdit=p=>{setEditingId(p.id);setForm({name:p.name,categoryId:p.categoryId,price:p.price,description:p.description||'',image:p.image||''});setFile(null);setError('');setScreen('add')};
  useEffect(()=>{
   if(!coverFile){setCoverPreview('');return}
@@ -521,8 +543,19 @@ function Admin({ reload }) {
   ['עריכת מוצר',Pencil,()=>setScreen('edit')],
   ['מחיקת מוצר',Trash2,()=>setScreen('delete')],
   ['תמונות קטגוריות',ImagePlus,()=>setScreen('covers')],
+  ['שמות הקטגוריות',Pencil,editCategoryNames],
  ].map(([label,Icon,go])=><button key={label} onClick={go}><span className="admin-action-icon"><Icon size={18} aria-hidden="true"/></span><span className="admin-action-label">{label}</span><ArrowLeft size={16} className="admin-action-arrow" aria-hidden="true"/></button>)}
  </div>}
+ {screen==='category-names'&&<form className="admin-product-form" onSubmit={saveCategoryNames}>
+  <h2>עריכת שמות הקטגוריות</h2>
+  <p>השמות שיופיעו בחנות ובממשק הניהול.</p>
+  {categories.map(item=><React.Fragment key={item.id}>
+   <label className="field-label" htmlFor={`category-name-${item.id}`}>{item.name}</label>
+   <input id={`category-name-${item.id}`} maxLength="60" required value={categoryNames[item.id]||''}
+    onChange={event=>setCategoryNames(current=>({...current,[item.id]:event.target.value}))}/>
+  </React.Fragment>)}
+  <button className="button primary" disabled={busy}>{busy?'שומרת…':'שמירת שמות הקטגוריות'}</button>
+ </form>}
  {screen==='orders'&&<div><h2>הזמנות</h2>{orders.length===0?<p>אין הזמנות עדיין</p>:orders.map(o=><article key={o.id} className="admin-order">
   <div className="admin-order-head"><h3>{o.customer_name} — {o.phone}</h3>
    <div className="admin-order-actions">
